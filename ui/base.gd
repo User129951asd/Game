@@ -30,6 +30,7 @@ func txt(t,x,y,w,h,sz=22,col=PAPER):
 	var n=Label.new()
 	n.text=t
 	n.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	n.clip_text=true
 	n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	fontify(n,sz,col)
 	return put(n,x,y,w,h)

@@ -1,4 +1,5 @@
 extends "base.gd"
+const Stories=preload("res://core/stories.gd")
 const W=preload("res://core/world.gd")
 const S=W.S
 const N=W.N
@@ -50,7 +51,7 @@ func menu():
 	btn("Загрузить",68,554,430,62,slots)
 	btn("Настройки",68,632,430,62,settings)
 	btn("Выйти",68,710,430,62,get_tree().quit)
-	txt("0.1.0    /    Первая осень",68,815,440,40,18,MUTE)
+	txt("0.1.1    /    Первая осень",68,815,440,40,18,MUTE)
 func editor():
 	page="edit"
 	reset(1,"12183288")
@@ -161,6 +162,8 @@ func play():
 	panel(905,124,510,650)
 	stack(929,147,463,602)
 	line("СЕЙЧАС    /    "+next_lesson(),MINT,18)
+	var event=Stories.available(d)
+	if event>=0: action("История   /   "+Stories.SCENES[event][0],story.bind(event),true)
 	location()
 	var near=[]
 	for i in d.contacts.size():
@@ -193,6 +196,7 @@ func wait_menu():
 	for start in S.START:
 		if d.time<start and S.plan(d.day).size(): action("До "+S.clock(start),do_task.bind(start-d.time,"Скоро звонок."),true); break
 	action("Вернуться домой и спать до 07:00",sleep_now)
+	if d.day<273: action("Прожить неделю по расписанию",week)
 func sleep_now():
 	game.sleep()
 	play()
@@ -212,6 +216,7 @@ func location():
 			action("Вздремнуть   ·   45 мин",do_task.bind(45,"Удалось немного отдохнуть.","",0,0,{"Энергия":29}))
 			action("Спать до 07:00 следующего дня",sleep_now)
 			action("Аренда и интерьер",home)
+			action("Семья",family)
 			if d.time<510: action("В школу",travel.bind(6),true)
 		1:
 			if d.day>=273:
@@ -220,7 +225,7 @@ func location():
 					line(S.SUBJECTS[i]+"   "+str(d.flags.get(key,0))+"/100")
 					if d.flags.get(key,0)<40 and d.flags.get(key+"day",-1)!=d.day and d.time<=1200: action("Сдать ЕГЭ   ·   2 ч",start_quiz.bind(i,-1),true)
 				line("Для сдачи нужно 40 баллов. После неудачи можно прийти завтра. Подготовка доступна дома.")
-				if game.passed(): action("Выпускной",graduation)
+				if game.passed() and not d.flags.has("graduated"): action("Выпускной",graduation)
 			for j in S.plan(d.day).size():
 				var start=S.START[j]
 				if d.time>=start+45: continue
@@ -243,7 +248,7 @@ func location():
 				action("Обед   ·   25 мин   /   260 ₽",do_task.bind(25,"Горячий суп и хлеб с хрустящей корочкой.","",0,260,{"Сытость":75}))
 				if d.time<=1200:
 					var salary=520+int(d.skills["Сервис"])*5
-					action("Смена   ·   2 ч   /   +%d ₽"%salary,do_task.bind(120,"Смена завершена. Сервис +3","Сервис",3,-salary,{"Энергия":-10}),true)
+					action("Смена   ·   2 ч   /   +%d ₽"%salary,work_shift.bind(salary),true)
 		5:
 			for item in W.FOOD: action("%s    /    %d ₽"%[item,W.FOOD[item][0]],buy.bind(item))
 		6:
@@ -383,6 +388,7 @@ func answer(ok,correct):
 	play()
 func graduation():
 	d.flags.graduated=true
+	save(0)
 	overlay("Выпускной")
 	line("Зал почти пуст. На подоконнике остался букет в бумажной обёртке. Лера наводит камеру на дверь и машет тебе рукой.",PAPER,25)
 	line("«Последний кадр. Стой здесь, а я поставлю таймер. Только не смотри в объектив!»",PEACH,24)
@@ -443,7 +449,11 @@ func talk(i):
 		if gender!=d.profile.gender and a.trust>=10 and a.friend>=20:
 			if a.get("date",-1)!=d.day: action("Свидание в кафе   /   350 ₽",interact.bind("date"))
 			if a.love>=20 and not a.pair: action("Признаться в чувствах",interact.bind("pair"))
-			if a.pair: action("Расстаться",interact.bind("break"))
+			if a.pair:
+				if d.flags.has("spouse"): action("Семья",family)
+				else:
+					if d.flags.has("graduated") and a.trust>=40 and a.love>=30: action("Зарегистрировать брак",marry)
+					action("Расстаться",interact.bind("break"))
 		action("Задеть колкой шуткой",interact.bind("hurt"))
 func interact(kind):
 	var a=d.contacts.values()[current]
@@ -510,3 +520,46 @@ func interact(kind):
 	game.note(d.contacts.keys()[current]+" • "+a.memory)
 	save(0)
 	talk(current)
+func story(i):
+	var scene=Stories.SCENES[i]
+	overlay(scene[0])
+	line(scene[1],PAPER,26)
+	action(scene[2]+"   ·   %d мин"%scene[6]+("    /    %d ₽"%scene[8] if scene[8] else ""),resolve_story.bind(i,true),true)
+	action(scene[3]+"   ·   "+("50" if i==4 else "5")+" мин",resolve_story.bind(i,false))
+func resolve_story(i,first):
+	Stories.choose(game,i,first)
+	play()
+func work_shift(salary):
+	d.flags.cafe=true
+	var net=salary-d.debts.get("cafe",0)
+	d.debts.erase("cafe")
+	do_task(120,"Смена завершена. Получено %d ₽. Сервис +3"%net,"Сервис",3,-net,{"Энергия":-10})
+func week():
+	overlay("Неделя по расписанию")
+	line("Каждый день ты автоматически посещаешь оставшиеся уроки и тратишь до 220 ₽ на еду. Знания от 25 или выполненное ДЗ дают правильный ответ. Сюжетные встречи за это время можно пропустить. Перемотка остановится у экзаменов.",PAPER,23)
+	action("Прожить неделю",func(): game.skip_week(); play(),true)
+func family():
+	overlay("Семья")
+	var partner=d.flags.get("spouse","")
+	if not partner:
+		line("После выпуска можно зарегистрировать брак. Для этого нужно быть парой, достичь 40 доверия и 30 симпатии.")
+		return
+	line("В браке   /   "+partner,PEACH,25)
+	line("Общий бюджет. Дополнительный доход 500 ₽ в день.")
+	if d.flags.has("child"):
+		line("Ребёнок   •   "+game.family_stage()+"   /   расходы 250 ₽ в день")
+		line("Время вместе   •   %d ч"%d.flags.get("care",0))
+		action("Провести час вместе",func():
+			d.flags.care=d.flags.get("care",0)+1
+			do_task(60,"Тёплый вечер в кругу семьи.","",0,0,{"Настроение":25}))
+	else:
+		action("Вместе принять решение об усыновлении",adopt)
+func adopt():
+	overlay("Пополнение в семье")
+	line("В этой версии усыновление происходит сразу. Ребёнок будет расти по игровому календарю. Расходы составят 250 ₽ в день.",PAPER,23)
+	action("Подтвердить усыновление",func():
+		d.flags.child=d.day
+		do_task(120,"Дома теперь одной кроваткой больше."),true)
+func marry():
+	d.flags.spouse=d.contacts.keys()[current]
+	do_task(120,"Вы зарегистрировали брак и решили вести общий бюджет.")

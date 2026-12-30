@@ -67,4 +67,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           zip SchoolLife-Windows.zip SchoolLife.exe SchoolLife.pck START.txt
-          gh release create "preview-$GITHUB_RUN_NUMBER" SchoolLife-Windows.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "School Life • 0.1.0 • $GITHUB_RUN_NUMBER" --prerelease --notes "Распакуйте ZIP целиком и запустите SchoolLife.exe."
+          gh release create "preview-$GITHUB_RUN_NUMBER" SchoolLife-Windows.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "School Life • 0.1.1 • $GITHUB_RUN_NUMBER" --prerelease --notes "Распакуйте ZIP целиком и запустите SchoolLife.exe."

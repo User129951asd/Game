@@ -13,8 +13,18 @@ func run():
 	DirAccess.make_dir_recursive_absolute("user://test")
 	scene.db.root="user://test/"
 	await process_frame
+	for n in scene.canvas.get_children():
+		if n is Label: check(n.position.y+n.size.y<=900 and n.size.y<150,"menu layout")
 	scene.editor()
 	await process_frame
+	var opt=0
+	for n in scene.canvas.get_children():
+		if n is OptionButton:
+			n.select(1)
+			n.item_selected.emit(1)
+			opt+=1
+	check(opt==13 and scene.p.gender==1 and scene.p.trait==1,"editor")
+	scene.p.past=0
 	var found=false
 	for n in scene.canvas.get_children():
 		if n is Button and n.text=="Начать учебный год":
@@ -35,8 +45,12 @@ func run():
 	for i in d.contacts.size():
 		scene.talk(i)
 		await process_frame
+	scene.travel(6)
+	scene.story(0)
+	scene.resolve_story(0,true)
+	check(d.flags.story0==1,"event")
 	scene.travel(1)
-	g.advance(90)
+	g.advance(75)
 	scene.start_quiz(3,0)
 	scene.answer(true,"")
 	check(d.time==555 and d.missed==0 and d.marks["Биология"]==[4],"lesson")
@@ -75,11 +89,27 @@ func run():
 		for j in 3: scene.answer(true,"")
 	check(g.passed(),"exam")
 	scene.graduation()
+	scene.current=1
+	scene.marry()
+	scene.family()
+	scene.adopt()
+	d.flags.child=d.day
+	check(g.family_stage()=="Младенец","child")
 	scene.save(3)
 	scene.load_game(3)
 	check(g.passed() and scene.d.flags.graduated,"reload")
 	for i in 400: g.sleep()
 	check(S.plan(g.d.day).is_empty(),"endless")
+	check(g.family_stage()=="Дошкольник","age")
+	g.begin(scene.p)
+	for i in 39: g.skip_week()
+	check(g.d.day==273 and g.d.missed==0,"fast week")
+	g.exam(0,0)
+	check(not g.passed(),"retake")
+	g.sleep()
+	g.exam(0,3)
+	g.exam(1,3)
+	check(g.passed(),"second attempt")
 	scene.queue_free()
 	await process_frame
 	await process_frame

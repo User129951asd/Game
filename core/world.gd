@@ -49,6 +49,7 @@ func next_day():
 		d.debts.rent-=part
 		note("Начислена аренда. Остаток долга %d ₽."%d.debts.rent)
 	if d.flags.has("print"): d.cash+=350
+	if d.flags.has("spouse"): d.cash+=250 if d.flags.has("child") else 500
 	if d.day==273: note("Июнь! В классе доступны два экзамена и пересдачи.")
 func advance(minutes):
 	while minutes>0:
@@ -105,3 +106,25 @@ func average():
 			total+=m
 			count+=1
 	return "%.2f"%(total/count) if count else "нет оценок"
+func skip_week():
+	for k in 7:
+		if d.day>=273: break
+		var plan=S.plan(d.day)
+		for j in plan.size():
+			if S.START[j]<d.time: continue
+			advance(S.START[j]-d.time)
+			var subject=S.SUBJECTS[plan[j]]
+			lesson(j,d.skills[subject]>=25 or d.homework.get(subject,false))
+		if d.cash>=220:
+			d.cash-=220
+			need("Сытость",95)
+		need("Гигиена",100)
+		sleep()
+	note("Неделя по расписанию. Результаты уроков зависят от знаний. Питание до 220 ₽ в день.")
+func family_stage():
+	if not d.flags.has("child"): return ""
+	var age=int((d.day-d.flags.child)/365)
+	if age<1: return "Младенец"
+	if age<7: return "Дошкольник"
+	if age<18: return "Школьник"
+	return "Совершеннолетний"
