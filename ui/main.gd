@@ -51,7 +51,7 @@ func menu():
 	btn("Загрузить",68,554,430,62,slots)
 	btn("Настройки",68,632,430,62,settings)
 	btn("Выйти",68,710,430,62,get_tree().quit)
-	txt("0.1.1    /    Первая осень",68,815,440,40,18,MUTE)
+	txt("0.1.2    /    Первая осень",68,815,440,40,18,MUTE)
 func editor():
 	page="edit"
 	reset(1,"12183288")
@@ -240,6 +240,7 @@ func location():
 			action("Погулять   ·   20 мин",do_task.bind(20,"Мысли прояснились.","",0,0,{"Настроение":20}))
 		3:
 			action("Позаниматься",study,true)
+			action("Игра в пары   ·   20 мин",matching)
 			action("Почитать   ·   45 мин",do_task.bind(45,"Одна глава пролетела незаметно.","Литература",3,0,{"Настроение":12}))
 		4:
 			if d.time<480 or d.time>=1320: line("Открыто с 08:00 до 22:00")
@@ -398,6 +399,7 @@ func phone():
 	action("Контакты и сообщения",people,true)
 	action("Банк   /   %d ₽"%d.bank,travel.bind(8))
 	action("Календарь",agenda)
+	action("Игра в пары   ·   20 мин",matching)
 	line("ЛЕНТА",PEACH)
 	for entry in d.feed: line(entry)
 func people():
@@ -432,17 +434,18 @@ func talk(i):
 		action("Извиниться и выслушать",interact.bind("sorry"))
 		return
 	if i<4 and a.stage==1 and d.day>a.get("when",0):
-		line(N.PEOPLE[i][7],PAPER,24)
+		line(N.PEOPLE[i][8],PAPER,24)
 		action("Спросить о подробностях",interact.bind("finish"),true)
 	elif i<4 and a.friend>=10 and a.stage==0:
-		line(N.PEOPLE[i][4],PAPER,24)
-		action(N.PEOPLE[i][5],interact.bind("help"),true)
-		action(N.PEOPLE[i][6],interact.bind("ignore"))
+		line(N.PEOPLE[i][5],PAPER,24)
+		action(N.PEOPLE[i][6],interact.bind("help"),true)
+		action(N.PEOPLE[i][7],interact.bind("ignore"))
 	else:
-		line(N.PEOPLE[i][3] if i<4 else ["Видел сегодня, как над прудом стелется туман?","Хочу собрать всех после уроков. Ты придёшь?","Надо бы найти подработку на выходные."][i%3],PAPER,23)
+		line(N.PEOPLE[i][4] if i<4 else ["Видел сегодня, как над прудом стелется туман?","Хочу собрать всех после уроков. Ты придёшь?","Надо бы найти подработку на выходные."][i%3],PAPER,23)
 	if a.chat!=d.day: action("Поговорить   ·   15 мин",interact.bind("chat"))
 	if not here and pos>=0: action("Встретиться   /   "+W.PLACES[pos],travel.bind(pos))
 	if here:
+		if i<4: line("Увлечение   /   "+N.PEOPLE[i][3],MINT)
 		if a.gift!=d.day and d.bag.has("Пирог"): action("Поделиться пирогом",interact.bind("gift"))
 		if a.friend>=12 and a.get("walk",-1)!=d.day: action("Вместе прогуляться   ·   1 ч",interact.bind("walk"))
 		var gender=N.PEOPLE[i][1] if i<4 else i%2
@@ -563,3 +566,32 @@ func adopt():
 func marry():
 	d.flags.spouse=d.contacts.keys()[current]
 	do_task(120,"Вы зарегистрировали брак и решили вести общий бюджет.")
+func matching():
+	var board=preload("res://core/pairs.gd").new()
+	overlay("Тренировка памяти")
+	content.get_parent().hide()
+	txt("Найди шесть пар букв. За 12 попыток или меньше получишь удвоенную награду. Партия занимает 20 игровых минут.",230,165,950,85,22,MUTE)
+	var counter=txt("Попытки   0",230,709,800,58,24,PEACH)
+	var tiles=[]
+	for i in 12:
+		var tile=btn("?",235+(i%4)*246,265+int(i/4)*141,228,124,flip_card.bind(board,i,tiles,counter),false,37)
+		tiles.append(tile)
+func flip_card(board,i,tiles,counter):
+	var prev=board.first
+	var result=board.flip(i)
+	if result=="skip": return
+	tiles[i].text=board.cards[i]
+	counter.text="Попытки   "+str(board.attempts)
+	if result=="hide":
+		for tile in tiles: tile.disabled=true
+		await get_tree().create_timer(0.65).timeout
+		if not is_instance_valid(counter): return
+		tiles[i].text="?"
+		tiles[prev].text="?"
+		for tile in tiles: tile.disabled=false
+	elif result in ["pair","win"]:
+		style(tiles[i],true,37)
+		style(tiles[prev],true,37)
+		if result=="win":
+			var points=6 if board.attempts<=12 else 3
+			do_task(20,"Пары собраны за %d попыток. Память +%d."%[board.attempts,points],"Память",points,0,{"Настроение":12})

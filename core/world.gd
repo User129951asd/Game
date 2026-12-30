@@ -3,7 +3,7 @@ const S=preload("school.gd")
 const N=preload("social.gd")
 const PLACES=["Квартира","Класс","Городской пруд","Библиотека","Кофейня","Продукты","Коридор","Фотоклуб","Банк","Магазин мебели","Университет","Студия печати"]
 const FOOD={"Яблоко":[55,18],"Сэндвич":[140,42],"Чай":[60,8],"Пирог":[210,55]}
-const SKILLS=["Общение","Фотография","Спорт","Кулинария","Сервис"]
+const SKILLS=["Общение","Фотография","Спорт","Кулинария","Сервис","Память"]
 const NEEDS=["Сытость","Энергия","Гигиена","Настроение","Здоровье"]
 var d={}
 func begin(p):
@@ -82,7 +82,7 @@ func lesson(j,correct):
 	var late=d.time>S.START[j]+5
 	if late: d.late+=1
 	var hw=d.homework.get(sub,false)
-	var score=2+int(correct)*2+int(hw or d.skills[sub]>=35)-int(late)-int(d.needs["Энергия"]<15)
+	var score=2+int(correct)*2+int(hw or d.skills[sub]+int(d.skills.get("Память",0)/5)>=35)-int(late)-int(d.needs["Энергия"]<15)
 	score=clamp(score,2,5)
 	d.marks[sub].append(score)
 	d.homework[sub]=false

@@ -1,4 +1,4 @@
-School Life 0.1.1 | Первая осень
+School Life 0.1.2 | Первая осень
 Windows 10/11 x64
 Распакуйте архив целиком. Оставьте SchoolLife.pck рядом с SchoolLife.exe.
 Запустите SchoolLife.exe. Устанавливать Godot не нужно.

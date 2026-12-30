@@ -25,6 +25,7 @@ func parse(p):
 	for key in ["day","time","cash","bank","reputation","missed","late","place","shares"]:
 		if not typeof(d.get(key)) in [TYPE_FLOAT,TYPE_INT]: return {}
 		d[key]=int(d[key])
+	if not d.skills.has("Память"): d.skills["Память"]=5
 	if not d.has("log") or not d.has("feed") or not d.profile.has("name"): return {}
 	return d
 

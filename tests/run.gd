@@ -110,6 +110,14 @@ func run():
 	g.exam(0,3)
 	g.exam(1,3)
 	check(g.passed(),"second attempt")
+	var pairs=preload("res://core/pairs.gd").new()
+	for letter in pairs.ICONS:
+		check(pairs.flip(pairs.cards.find(letter))=="show","first card")
+		pairs.flip(pairs.cards.rfind(letter))
+	check(pairs.attempts==6 and pairs.matched.size()==12,"all pairs")
+	scene.d=g.d
+	scene.matching()
+	await process_frame
 	scene.queue_free()
 	await process_frame
 	await process_frame
