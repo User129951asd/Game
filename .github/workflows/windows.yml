@@ -1,0 +1,70 @@
+name: Windows game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.8 and templates
+        run: |
+          set -eu
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          curl -fLsS --retry 3 "$base/Godot_v4.8-stable_linux.x86_64.zip" -o /tmp/g.zip
+          unzip /tmp/g.zip -d /tmp
+          mv /tmp/Godot_v4.8-stable_linux.x86_64 /tmp/godot
+          curl -fLsS --retry 3 "$base/Godot_v4.8-stable_export_templates.tpz" -o /tmp/t.zip
+          dest="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$dest"
+          unzip -j /tmp/t.zip 'templates/windows*86_64.exe' -d "$dest"
+      - name: Import, simulate and export
+        shell: bash
+        run: |
+          set -euo pipefail
+          /tmp/godot --headless --import
+          /tmp/godot --headless -s tests/run.gd 2>&1 | tee /tmp/test
+          grep -q 'SCHOOL_TESTS_DONE 0' /tmp/test
+          if grep -q 'ERROR:' /tmp/test; then exit 1; fi
+          mkdir -p build
+          /tmp/godot --headless --export-release "Windows Desktop" build/SchoolLife.exe
+          test -s build/SchoolLife.pck
+          cp START.txt build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SchoolLife-Windows
+          path: build/
+  verify:
+    needs: export
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SchoolLife-Windows
+      - name: Start Windows executable
+        run: |
+          $p = Start-Process .\SchoolLife.exe -ArgumentList '--headless --quit-after 10 --log-file game.log' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Game exited with code $($p.ExitCode)" }
+          if (!(Test-Path game.log) -or (Select-String -Path game.log -Pattern 'ERROR:')) { throw 'Check startup log' }
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SchoolLife-Windows
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip SchoolLife-Windows.zip SchoolLife.exe SchoolLife.pck START.txt
+          gh release create "preview-$GITHUB_RUN_NUMBER" SchoolLife-Windows.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "School Life • 0.1.0 • $GITHUB_RUN_NUMBER" --prerelease --notes "Распакуйте ZIP целиком и запустите SchoolLife.exe."

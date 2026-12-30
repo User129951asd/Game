@@ -5,7 +5,7 @@ func write(slot, data):
 	var p = root + str(slot) + ".json"
 	var f = FileAccess.open(p+".tmp", FileAccess.WRITE)
 	if not f: return false
-	f.store_string(JSON.stringify(data))
+	f.store_string(JSON.stringify(data,"",false))
 	f.flush()
 	var ok = f.get_error() == OK
 	f.close()
@@ -16,7 +16,9 @@ func write(slot, data):
 
 func parse(p):
 	if not FileAccess.file_exists(p): return {}
-	var d = JSON.parse_string(FileAccess.get_file_as_string(p))
+	var parser=JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(p))!=OK: return {}
+	var d=parser.data
 	if typeof(d)!=TYPE_DICTIONARY or d.get("version")!=1: return {}
 	for key in ["profile","skills","needs","bag","contacts","marks","flags","debts","homework"]:
 		if typeof(d.get(key))!=TYPE_DICTIONARY: return {}
